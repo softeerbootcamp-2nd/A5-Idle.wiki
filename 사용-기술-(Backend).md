@@ -196,7 +196,6 @@ public ResponseEntity<List<MyTrimResponse>> findTrimsBySelectFunctions(@RequestP
 
 
 # 판매량 데이터 스케줄러
----
 
 기존엔 구매율을 임의 더미데이터로 관리했다. 하지만 판매 데이터를 가지고 계산하는게 더 맞다고 판단이 들었다. 먼저 판매 더미 데이터를 Python코드를 이용하여 만들었다.
 
