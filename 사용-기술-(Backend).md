@@ -196,3 +196,104 @@ public ResponseEntity<List<MyTrimResponse>> findTrimsBySelectFunctions(@RequestP
 
 
 # 판매량 데이터 스케줄러
+---
+
+기존엔 구매율을 임의 더미데이터로 관리했다. 하지만 판매 데이터를 가지고 계산하는게 더 맞다고 판단이 들었다. 먼저 판매 더미 데이터를 Python코드를 이용하여 만들었다.
+
+```python
+import random
+import sqlalchemy as db
+from sqlalchemy import create_engine
+import pandas as pd
+
+engine = create_engine("mysql+pymysql://...")
+
+conn = engine.connect()
+metadata = db.MetaData()
+table = db.Table('SALES_DATA', metadata, autoload_with=engine)
+
+query = db.select(table)
+
+result_proxy = conn.execute(query)
+result_set = result_proxy.fetchall()
+
+salesDataOptionId = []
+salesDataId = []
+optionId = []
+
+idx = 0
+for i in range(len(result_set)):
+    count = random.randint(7, 10)
+    selected = []
+    for j in range(count):
+        while True:
+            if result_set[i][3] == 1:
+                selectedNum = random.choice([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 20, 20, 20, 20, 20, 20, 22, 22, 22, 22, 22, 22, 18, 18, 18, 16, 17, 3, 3, 3, 19, 19, 19, 16, 17, 16, 17, 16, 17, 16, 17, 16, 17, 16, 17, 16, 17, 16, 17])
+            elif result_set[i][3] == 2:
+                selectedNum = random.choice([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 20, 20, 20, 20, 20, 20, 22, 22, 22, 22, 22, 22, 18, 18, 18, 18, 16, 17, 3, 19, 16, 17, 3, 3, 3, 19, 19, 19, 16, 17, 16, 17, 16, 17, 16, 17, 16, 17, 16, 17, 16, 17])
+
+            if selectedNum not in selected:
+                selected.append(selectedNum)
+                break
+        salesDataOptionId.append(idx + 1)
+        idx += 1
+        salesDataId.append(result_set[i][0])
+        optionId.append(selected[j])
+
+df = pd.DataFrame()
+df['sales_data_option_id'] = salesDataOptionId
+df['sales_data_id'] = salesDataId
+df['option_id'] = optionId
+
+pd.set_option('display.max_columns', None)
+pd.set_option('display.max_rows', None)
+
+records = df.to_dict(orient='records')
+
+metadata = db.MetaData()
+table = db.Table('SALES_DATA_OPTION', metadata, autoload_with=engine)
+
+query = db.insert(table)
+values_list = records
+result_proxy = conn.execute(query, values_list)
+conn.commit()
+result_proxy.close()
+```
+
+이 코드는 옵션 판매 데이터를 생성하는 Python 코드이다. 랜덤으로 판매 데이터가 생성되기 때문에 모든 옵션이 판매될 확률이 같아지는 문제가 생겨 이를 해결하기 위해 많이 팔릴 것 같은 옵션에 가중치를 두어 판매 데이터를 생성 하도록 하였다.
+
+이후 판매 데이터를 이용해서 구매율을 계산하는 쿼리를 작성하였다.
+
+```sql
+UPDATE `OPTION` AS OT
+    JOIN (
+    SELECT OT.option_id, ROUND(COUNT(SDO.option_id) / (SELECT COUNT(*) FROM SALES_DATA) * 100) AS percent
+    FROM SALES_DATA_OPTION AS SDO
+    RIGHT JOIN `OPTION` AS OT ON SDO.option_id = OT.option_id
+    GROUP BY OT.option_id
+    ) AS subquery
+ON OT.option_id = subquery.option_id
+SET OT.purchase_rate = subquery.percent
+```
+
+먼저 옵션 판매 데이터와 옵션 테이블을 Join을 하는데 Right Join을 하는 이유는 판매 데이터 중 하나도 판매되지 않은 옵션에 대해서도 계산하기 위해서 이다.  그리고 옵션id별로 확률을 계산하는데 판매된 특정 옵션의 개수를 총 판매 데이터의 개수로 나누어 확률을 계산하였다.
+
+마지막으로 이 쿼리를 mysql의 event scheduler에 등록하여 매일 새벽 3시에 구매율을 계산하도록 하였다.
+
+```sql
+CREATE EVENT update_sell_data
+ON SCHEDULE EVERY 1 DAY
+STARTS '2023-08-24 18:00:00'
+COMMENT '1일 1회 판매량 데이터 최신화'
+DO BEGIN
+	UPDATE `OPTION` AS OT
+    JOIN (
+    SELECT OT.option_id, ROUND(COUNT(SDO.option_id) / (SELECT COUNT(*) FROM SALES_DATA) * 100) AS percent
+    FROM SALES_DATA_OPTION AS SDO
+    RIGHT JOIN `OPTION` AS OT ON SDO.option_id = OT.option_id
+    GROUP BY OT.option_id
+    ) AS subquery
+	ON OT.option_id = subquery.option_id
+	SET OT.purchase_rate = subquery.percent
+END;
+```
