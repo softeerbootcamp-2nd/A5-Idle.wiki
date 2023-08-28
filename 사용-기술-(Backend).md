@@ -151,5 +151,48 @@ jobs:
 
 # API 성능 개선
 
+Apache JMeter를 이용해 500명 동시 요청 부하테스트를 진행했다.
+
+트림 조회 API, 내게 맞는 트림 찾기 시 기능 필터링 API에 대해서 성능이 낮은 결과를 확인했다.
+
+성능 개선을 위해 3가지 방법을 적용했다.
+
+### 캐시 적용
+- 트림 조회 API와 내게 맞는 트림 찾기 필터링 API는 모든 사용자에게 같은 결과를 반환하기 때문에 캐시 적용이 가능하다고 판단했다.
+- 큰 용량을 차지 하지 않기 때문에 스프링의 @Cacheable을 사용하기로 했다.
+
+```java
+@GetMapping
+@Cacheable("trims")
+public ResponseEntity<List<TrimSelectionResponse>> getAllTrims(@RequestParam String carTypeName) throws Exception {
+    List<TrimSelectionResponse> response = trimService.findAllTrims(carTypeName);
+    return ResponseEntity.ok(response);
+}
+
+@GetMapping(value = "/select/option") //선택지 선택시
+@Cacheable("myTrim")
+public ResponseEntity<List<MyTrimResponse>> findTrimsBySelectFunctions(@RequestParam List<Integer> functionIds) {
+    List<MyTrimResponse> trimBySelectFunctions = myTrimService.findTrimBySelectFunctions(functionIds);
+    return ResponseEntity.ok(trimBySelectFunctions);
+}
+```
+
+> 트림 조회의 경우 캐시 적용 이전 10초 대에서 캐시 적용 후 2.7초로 성능 개선
+> 
+
+### 쿼리 및 로직 최적화
+- 추가적인 성능 개선을 위해 쿼리 및 로직 최적화를 진행했다.
+- 트림 조회의 경우 4개의 트림의 8개의 카테고리 마다 쿼리를 날려 총 32번의 쿼리 실행이 있었는데, 이를 4번으로 줄이고 로직 상에서 카테고리 별로 분류했다.
+
+> 2.7초에서 2.1초로 0.6초의 성능 개선
+> 
+
+### DB 서버 분리
+- 애플리케이션과 DB가 동일한 서버 내에 있었는데, DB 서버를 분리함으로써 CPU와 메모리 사용량에서 최적화된 결과를 얻을 수 있었다.
+- DB 서버: t3.small
+
+> 2.1에서 1.9초로 성능 개선
+>
+
 
 # 판매량 데이터 스케줄러
