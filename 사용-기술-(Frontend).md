@@ -1,6 +1,4 @@
-# wiki 내용
-
-## Pre-Loading
+# Pre-Loading
 
 ```jsx
 export function preloadImage(src = null) {
@@ -30,9 +28,9 @@ const [preLoadData, setPreLoadData] = useState([]);
 ```
 
 프리로딩할 데이터를 `setPreLoadData`로 `useState`에서 관리하며 이 데이터들을 `requestIdelCallback()` 함수를 사용하여 사용자의 호출을 방해하지 않으며 메인 스레드가 비어있을때 이미지를 프리로딩하는 방식으로 구현하였습니다.
-<br/> <br/> <br/>
+<br/> <br/> 
 
-## CreatePortal
+# CreatePortal
 
 기존 modal을 띄울때 만든 부모의 위치에 구속되어 위치 조절이 쉽지 않았습니다.
 
@@ -67,8 +65,8 @@ return createPortal(
 
 `createPortal()`을 활용하여 Modal의 위치를 자유자재로 선정할 수 있었습니다.
 
-<br/> <br/> <br/>
-## 상태관리 - props drilling
+<br/> <br/>
+# 상태관리 - props drilling
 
 ![image](https://github.com/softeerbootcamp-2nd/A5-Idle/assets/39405559/c757de11-f5a9-406d-bc66-8eb280692c8a)
 
@@ -263,8 +261,8 @@ async function clickCheck() {
   dispatch({ type: CHANGE_ALL, payload: state.tempCar });
 }
 ```
-<br/> <br/> <br/>
-## 이미지 360회전
+<br/> <br/>
+# 이미지 360회전
 
 ```jsx
 const [currentImg, setCurrentImage] = useState(0);
@@ -308,8 +306,8 @@ function turnLeft() {
 ```
 
 마우스의 클릭 유무를 체크한 후, 이전의 마우스속성의 x값과 이동후의 x값을 비교하여 좌우 이동을 구분하며 각각의 함수를 호출하여 이미지를 변경하는 방식으로 구현하였습니다.
-<br/> <br/> <br/>
-## LazyLoading & Suspense
+<br/> <br/>
+# LazyLoading & Suspense
 
 Lazy Loading은 코드를 분할해서 모든 컴포넌트가 번들링 된 파일을 받는것이 아니라 필요할때 동적으로 컴포넌트를 불러오는 기법입니다.
 
@@ -336,8 +334,8 @@ const DetailModelPage = React.lazy(() => import("../pages/detailModelPage"));
 ```
 
 `<Suspense>` 로 감싸 `fallback`의 인자로 로딩중에 대체로 보여줄 컴포넌트 및 함수를 활용하여 로딩 페이지 및 컴포넌트를 구현하였습니다.
-<br/> <br/> <br/>
-## ErrorBoundary
+<br/> <br/>
+# ErrorBoundary
 
 ```jsx
 class ErrorBoundary extends Component {
